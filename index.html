@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Executive Sales & Profitability Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --primary: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-main); padding: 16px; }
+
+    header { margin-bottom: 20px; text-align: center; }
+    header h1 { font-size: 1.8rem; color: #1e293b; margin-bottom: 4px; }
+    header p { color: var(--text-muted); font-size: 0.95rem; }
+
+    /* Slicers / Filters */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; }
+    .filter-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+    .filter-group select {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      font-size: 0.9rem;
+      background-color: #fff;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      border-left: 4px solid var(--primary);
+    }
+    .kpi-card.success { border-left-color: var(--success); }
+    .kpi-card.warning { border-left-color: var(--warning); }
+    .kpi-card .title { font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
+    .kpi-card .value { font-size: 1.4rem; font-weight: 700; margin-top: 6px; color: #0f172a; }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .chart-card {
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      min-height: 300px;
+    }
+    .chart-card h3 { font-size: 1rem; margin-bottom: 12px; color: #334155; }
+    .canvas-container { position: relative; height: 250px; width: 100%; }
+
+    /* Data Table Section */
+    .table-card {
+      background: var(--card-bg);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      overflow-x: auto;
+    }
+    .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+    .table-header h3 { font-size: 1rem; color: #334155; }
+    .table-header input { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; width: 200px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background-color: #f8fafc; font-weight: 600; color: #475569; }
+    tr:hover { background-color: #f1f5f9; }
+
+    @media (max-width: 600px) {
+      body { padding: 8px; }
+      .kpi-card .value { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Sales & Profitability Performance Dashboard</h1>
+    <p>Real-time Team Insights & Financial Report</p>
+  </header>
+
+  <!-- Interactive Filters (Slicers) -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>Region</label>
+      <select id="filterRegion" onchange="updateDashboard()">
+        <option value="All">All Regions</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Category</label>
+      <select id="filterCategory" onchange="updateDashboard()">
+        <option value="All">All Categories</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Customer Type</label>
+      <select id="filterCustomer" onchange="updateDashboard()">
+        <option value="All">All Types</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Quarter</label>
+      <select id="filterQuarter" onchange="updateDashboard()">
+        <option value="All">All Quarters</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="title">Total Revenue</div>
+      <div class="value" id="kpiRevenue">₹0</div>
+    </div>
+    <div class="kpi-card warning">
+      <div class="title">Total Cost</div>
+      <div class="value" id="kpiCost">₹0</div>
+    </div>
+    <div class="kpi-card success">
+      <div class="title">Gross Profit</div>
+      <div class="value" id="kpiProfit">₹0</div>
+    </div>
+    <div class="kpi-card success">
+      <div class="title">Profit Margin</div>
+      <div class="value" id="kpiMargin">0%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="title">Total Units Sold</div>
+      <div class="value" id="kpiUnits">0</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>Sales & Profit Trend (Monthly)</h3>
+      <div class="canvas-container"><canvas id="chartTrend"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue by Region</h3>
+      <div class="canvas-container"><canvas id="chartRegion"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Salesperson Performance</h3>
+      <div class="canvas-container"><canvas id="chartRep"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Profit Margin by Category</h3>
+      <div class="canvas-container"><canvas id="chartCategory"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <h3>Detailed Transactions</h3>
+      <input type="text" id="searchInput" placeholder="Search product, rep..." onkeyup="filterTable()">
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Order ID</th>
+          <th>Date</th>
+          <th>Region</th>
+          <th>Category</th>
+          <th>Product</th>
+          <th>Salesperson</th>
+          <th>Type</th>
+          <th>Units</th>
+          <th>Sales (₹)</th>
+          <th>Profit (₹)</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const dataset = [
+      {"Order_ID":"ORD001","Date":"2025-01-05","Month":"January","Quarter":"Q1","Region":"North","Category":"Electronics","Product":"Laptop","Salesperson":"Rahul","Customer_Type":"Retail","Units_Sold":18,"Sales_Amount":990000,"Cost":792000,"Profit":198000},
+      {"Order_ID":"ORD002","Date":"2025-01-08","Month":"January","Quarter":"Q1","Region":"South","Category":"Electronics","Product":"Mobile","Salesperson":"Priya","Customer_Type":"Wholesale","Units_Sold":45,"Sales_Amount":810000,"Cost":648000,"Profit":162000},
+      {"Order_ID":"ORD003","Date":"2025-01-12","Month":"January","Quarter":"Q1","Region":"East","Category":"Accessories","Product":"Headphone","Salesperson":"Amit","Customer_Type":"Retail","Units_Sold":65,"Sales_Amount":162500,"Cost":113750,"Profit":48750},
+      {"Order_ID":"ORD004","Date":"2025-01-18","Month":"January","Quarter":"Q1","Region":"West","Category":"Accessories","Product":"Keyboard","Salesperson":"Neha","Customer_Type":"Wholesale","Units_Sold":40,"Sales_Amount":72000,"Cost":52200,"Profit":19800},
+      {"Order_ID":"ORD005","Date":"2025-01-25","Month":"January","Quarter":"Q1","Region":"Central","Category":"Electronics","Product":"Tablet","Salesperson":"Rohan","Customer_Type":"Retail","Units_Sold":22,"Sales_Amount":616000,"Cost":492800,"Profit":123200},
+      {"Order_ID":"ORD006","Date":"2025-02-04","Month":"February","Quarter":"Q1","Region":"North","Category":"Electronics","Product":"Laptop","Salesperson":"Kavita","Customer_Type":"Wholesale","Units_Sold":20,"Sales_Amount":1100000,"Cost":880000,"Profit":220000},
+      {"Order_ID":"ORD007","Date":"2025-02-10","Month":"February","Quarter":"Q1","Region":"South","Category":"Electronics","Product":"Mobile","Salesperson":"Arjun","Customer_Type":"Retail","Units_Sold":52,"Sales_Amount":936000,"Cost":748800,"Profit":187200},
+      {"Order_ID":"ORD008","Date":"2025-02-15","Month":"February","Quarter":"Q1","Region":"East","Category":"Accessories","Product":"Mouse","Salesperson":"Pooja","Customer_Type":"Wholesale","Units_Sold":75,"Sales_Amount":90000,"Cost":64800,"Profit":25200},
+      {"Order_ID":"ORD009","Date":"2025-02-20","Month":"February","Quarter":"Q1","Region":"West","Category":"Electronics","Product":"Monitor","Salesperson":"Deepak","Customer_Type":"Retail","Units_Sold":30,"Sales_Amount":420000,"Cost":327600,"Profit":92400},
+      {"Order_ID":"ORD010","Date":"2025-02-27","Month":"February","Quarter":"Q1","Region":"Central","Category":"Accessories","Product":"Webcam","Salesperson":"Sneha","Customer_Type":"Wholesale","Units_Sold":28,"Sales_Amount":117600,"Cost":88200,"Profit":29400},
+      {"Order_ID":"ORD011","Date":"2025-03-05","Month":"March","Quarter":"Q1","Region":"North","Category":"Electronics","Product":"Laptop","Salesperson":"Rahul","Customer_Type":"Retail","Units_Sold":25,"Sales_Amount":1375000,"Cost":1100000,"Profit":275000},
+      {"Order_ID":"ORD012","Date":"2025-03-11","Month":"March","Quarter":"Q1","Region":"South","Category":"Electronics","Product":"Mobile","Salesperson":"Priya","Customer_Type":"Wholesale","Units_Sold":60,"Sales_Amount":1080000,"Cost":864000,"Profit":216000},
+      {"Order_ID":"ORD013","Date":"2025-03-16","Month":"March","Quarter":"Q1","Region":"East","Category":"Electronics","Product":"Tablet","Salesperson":"Amit","Customer_Type":"Retail","Units_Sold":26,"Sales_Amount":728000,"Cost":582400,"Profit":145600},
+      {"Order_ID":"ORD014","Date":"2025-03-22","Month":"March","Quarter":"Q1","Region":"West","Category":"Accessories","Product":"Keyboard","Salesperson":"Neha","Customer_Type":"Retail","Units_Sold":55,"Sales_Amount":99000,"Cost":71280,"Profit":27720},
+      {"Order_ID":"ORD015","Date":"2025-03-28","Month":"March","Quarter":"Q1","Region":"Central","Category":"Electronics","Product":"Printer","Salesperson":"Rohan","Customer_Type":"Wholesale","Units_Sold":18,"Sales_Amount":306000,"Cost":232560,"Profit":73440},
+      {"Order_ID":"ORD016","Date":"2025-04-03","Month":"April","Quarter":"Q2","Region":"North","Category":"Electronics","Product":"Laptop","Salesperson":"Kavita","Customer_Type":"Retail","Units_Sold":21,"Sales_Amount":1155000,"Cost":924000,"Profit":231000},
+      {"Order_ID":"ORD017","Date":"2025-04-10","Month":"April","Quarter":"Q2","Region":"South","Category":"Electronics","Product":"Mobile","Salesperson":"Arjun","Customer_Type":"Wholesale","Units_Sold":58,"Sales_Amount":1044000,"Cost":835200,"Profit":208800},
+      {"Order_ID":"ORD018","Date":"2025-04-15","Month":"April","Quarter":"Q2","Region":"East","Category":"Accessories","Product":"Headphone","Salesperson":"Pooja","Customer_Type":"Retail","Units_Sold":70,"Sales_Amount":175000,"Cost":126000,"Profit":49000},
+      {"Order_ID":"ORD019","Date":"2025-04-22","Month":"April","Quarter":"Q2","Region":"West","Category":"Electronics","Product":"Monitor","Salesperson":"Deepak","Customer_Type":"Wholesale","Units_Sold":32,"Sales_Amount":448000,"Cost":349440,"Profit":98560},
+      {"Order_ID":"ORD020","Date":"2025-04-28","Month":"April","Quarter":"Q2","Region":"Central","Category":"Electronics","Product":"Tablet","Salesperson":"Sneha","Customer_Type":"Retail","Units_Sold":24,"Sales_Amount":672000,"Cost":537600,"Profit":134400},
+      {"Order_ID":"ORD021","Date":"2025-05-05","Month":"May","Quarter":"Q2","Region":"North","Category":"Accessories","Product":"Mouse","Salesperson":"Rahul","Customer_Type":"Wholesale","Units_Sold":90,"Sales_Amount":108000,"Cost":77760,"Profit":30240},
+      {"Order_ID":"ORD022","Date":"2025-05-11","Month":"May","Quarter":"Q2","Region":"South","Category":"Electronics","Product":"Laptop","Salesperson":"Priya","Customer_Type":"Retail","Units_Sold":19,"Sales_Amount":1045000,"Cost":836000,"Profit":209000},
+      {"Order_ID":"ORD023","Date":"2025-05-18","Month":"May","Quarter":"Q2","Region":"East","Category":"Electronics","Product":"Mobile","Salesperson":"Amit","Customer_Type":"Wholesale","Units_Sold":62,"Sales_Amount":1116000,"Cost":892800,"Profit":223200},
+      {"Order_ID":"ORD024","Date":"2025-05-24","Month":"May","Quarter":"Q2","Region":"West","Category":"Accessories","Product":"Webcam","Salesperson":"Neha","Customer_Type":"Retail","Units_Sold":34,"Sales_Amount":142800,"Cost":107100,"Profit":35700},
+      {"Order_ID":"ORD025","Date":"2025-05-30","Month":"May","Quarter":"Q2","Region":"Central","Category":"Electronics","Product":"Printer","Salesperson":"Rohan","Customer_Type":"Wholesale","Units_Sold":20,"Sales_Amount":340000,"Cost":258400,"Profit":81600},
+      {"Order_ID":"ORD026","Date":"2025-06-06","Month":"June","Quarter":"Q2","Region":"North","Category":"Electronics","Product":"Laptop","Salesperson":"Kavita","Customer_Type":"Wholesale","Units_Sold":24,"Sales_Amount":1320000,"Cost":1056000,"Profit":264000},
+      {"Order_ID":"ORD027","Date":"2025-06-13","Month":"June","Quarter":"Q2","Region":"South","Category":"Electronics","Product":"Mobile","Salesperson":"Arjun","Customer_Type":"Retail","Units_Sold":65,"Sales_Amount":1170000,"Cost":936000,"Profit":234000},
+      {"Order_ID":"ORD028","Date":"2025-06-18","Month":"June","Quarter":"Q2","Region":"East","Category":"Accessories","Product":"Keyboard","Salesperson":"Pooja","Customer_Type":"Wholesale","Units_Sold":60,"Sales_Amount":108000,"Cost":77760,"Profit":30240},
+      {"Order_ID":"ORD029","Date":"2025-06-24","Month":"June","Quarter":"Q2","Region":"West","Category":"Electronics","Product":"Monitor","Salesperson":"Deepak","Customer_Type":"Retail","Units_Sold":35,"Sales_Amount":490000,"Cost":382200,"Profit":107800},
+      {"Order_ID":"ORD030","Date":"2025-06-29","Month":"June","Quarter":"Q2","Region":"Central","Category":"Electronics","Product":"Tablet","Salesperson":"Sneha","Customer_Type":"Wholesale","Units_Sold":27,"Sales_Amount":756000,"Cost":604800,"Profit":151200}
+    ];
+
+    let charts = {};
+
+    function initFilters() {
+      const getUnique = key => [...new Set(dataset.map(item => item[key]))];
+      
+      populateSelect('filterRegion', getUnique('Region'));
+      populateSelect('filterCategory', getUnique('Category'));
+      populateSelect('filterCustomer', getUnique('Customer_Type'));
+      populateSelect('filterQuarter', getUnique('Quarter'));
+    }
+
+    function populateSelect(id, items) {
+      const select = document.getElementById(id);
+      items.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item;
+        option.textContent = item;
+        select.appendChild(option);
+      });
+    }
+
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+    }
+
+    function updateDashboard() {
+      const region = document.getElementById('filterRegion').value;
+      const category = document.getElementById('filterCategory').value;
+      const customer = document.getElementById('filterCustomer').value;
+      const quarter = document.getElementById('filterQuarter').value;
+
+      const filtered = dataset.filter(item => 
+        (region === 'All' || item.Region === region) &&
+        (category === 'All' || item.Category === category) &&
+        (customer === 'All' || item.Customer_Type === customer) &&
+        (quarter === 'All' || item.Quarter === quarter)
+      );
+
+      // KPIs
+      const totalRev = filtered.reduce((acc, i) => acc + i.Sales_Amount, 0);
+      const totalCost = filtered.reduce((acc, i) => acc + i.Cost, 0);
+      const totalProfit = filtered.reduce((acc, i) => acc + i.Profit, 0);
+      const totalUnits = filtered.reduce((acc, i) => acc + i.Units_Sold, 0);
+      const margin = totalRev ? ((totalProfit / totalRev) * 100).toFixed(1) : 0;
+
+      document.getElementById('kpiRevenue').textContent = formatCurrency(totalRev);
+      document.getElementById('kpiCost').textContent = formatCurrency(totalCost);
+      document.getElementById('kpiProfit').textContent = formatCurrency(totalProfit);
+      document.getElementById('kpiMargin').textContent = margin + '%';
+      document.getElementById('kpiUnits').textContent = totalUnits.toLocaleString();
+
+      updateCharts(filtered);
+      renderTable(filtered);
+    }
+
+    function updateCharts(data) {
+      // Trend Chart
+      const months = ["January", "February", "March", "April", "May", "June"];
+      const monthlySales = months.map(m => data.filter(d => d.Month === m).reduce((a, b) => a + b.Sales_Amount, 0));
+      const monthlyProfit = months.map(m => data.filter(d => d.Month === m).reduce((a, b) => a + b.Profit, 0));
+
+      renderChart('chartTrend', 'line', months, [
+        { label: 'Sales (₹)', data: monthlySales, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', fill: true },
+        { label: 'Profit (₹)', data: monthlyProfit, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true }
+      ]);
+
+      // Region Chart
+      const regions = [...new Set(dataset.map(i => i.Region))];
+      const regionSales = regions.map(r => data.filter(d => d.Region === r).reduce((a, b) => a + b.Sales_Amount, 0));
+      renderChart('chartRegion', 'doughnut', regions, [{
+        data: regionSales,
+        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+      }]);
+
+      // Salesperson Chart
+      const reps = [...new Set(dataset.map(i => i.Salesperson))];
+      const repSales = reps.map(rep => data.filter(d => d.Salesperson === rep).reduce((a, b) => a + b.Sales_Amount, 0));
+      renderChart('chartRep', 'bar', reps, [{
+        label: 'Sales (₹)',
+        data: repSales,
+        backgroundColor: '#6366f1'
+      }], { indexAxis: 'y' });
+
+      // Category Chart
+      const categories = [...new Set(dataset.map(i => i.Category))];
+      const catProfit = categories.map(c => data.filter(d => d.Category === c).reduce((a, b) => a + b.Profit, 0));
+      renderChart('chartCategory', 'bar', categories, [{
+        label: 'Profit (₹)',
+        data: catProfit,
+        backgroundColor: ['#06b6d4', '#f97316']
+      }]);
+    }
+
+    function renderChart(id, type, labels, datasets, options = {}) {
+      if (charts[id]) charts[id].destroy();
+      const ctx = document.getElementById(id).getContext('2d');
+      charts[id] = new Chart(ctx, {
+        type: type,
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: type !== 'bar' && type !== 'doughnut' } },
+          ...options
+        }
+      });
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      data.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.Order_ID}</td>
+          <td>${row.Date}</td>
+          <td>${row.Region}</td>
+          <td>${row.Category}</td>
+          <td>${row.Product}</td>
+          <td>${row.Salesperson}</td>
+          <td>${row.Customer_Type}</td>
+          <td>${row.Units_Sold}</td>
+          <td>${formatCurrency(row.Sales_Amount)}</td>
+          <td style="color: #10b981; font-weight: 600;">${formatCurrency(row.Profit)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterTable() {
+      const input = document.getElementById('searchInput').value.toLowerCase();
+      const rows = document.querySelectorAll('#tableBody tr');
+      rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(input) ? '' : 'none';
+      });
+    }
+
+    // Initialize
+    initFilters();
+    updateDashboard();
+  </script>
+</body>
+</html>
